@@ -112,7 +112,14 @@ export class SalesService {
       throw new BadRequestException('Debe registrar al menos un método de pago');
     }
 
-    const totalPaid = dto.payments.reduce(
+    if (dto.payments.some(p => !Number.isFinite(Number(p.amount)) || Number(p.amount) < 0)) {
+      throw new BadRequestException('Los montos de pago no pueden ser negativos');
+    }
+
+    // Las líneas en cero (filas vacías del formulario) no generan movimientos.
+    const paymentLines = dto.payments.filter(p => Number(p.amount) > 0);
+
+    const totalPaid = paymentLines.reduce(
       (sum, p) => sum + Number(p.amount),
       0,
     );
@@ -139,22 +146,37 @@ export class SalesService {
     },
   });
 
+  // El descuento de stock es atómico: solo se aplica si todavía hay
+  // existencias suficientes. Así dos ventas simultáneas no pueden dejar
+  // el stock en negativo ni saltarse la validación hecha fuera de la
+  // transacción. Si falla, se revierte toda la venta.
   for (const item of dto.items) {
 
-    await tx.product.update({
+    const updated = await tx.product.updateMany({
       where: {
         id: item.productId,
+        stock: { gte: item.quantity },
       },
-
       data: {
         stock: {
           decrement: item.quantity,
         },
       },
     });
+
+    if (updated.count === 0) {
+      const product = await tx.product.findUnique({
+        where: { id: item.productId },
+        select: { name: true },
+      });
+
+      throw new BadRequestException(
+        `Stock insuficiente para ${product?.name ?? `el producto ${item.productId}`}`,
+      );
+    }
   }
 
-  for (const paymentLine of dto.payments) {
+  for (const paymentLine of paymentLines) {
 
     const salePayment = await tx.salePayment.create({
         data: {
@@ -186,6 +208,7 @@ export class SalesService {
           },
         },
         user: true,
+        payments: true,
       },
 
       orderBy: {
@@ -241,6 +264,24 @@ export class SalesService {
             }
         }
 
+        // Se "reclama" la anulación de forma atómica: si otra petición
+        // simultánea ya la anuló, esta no encuentra filas y se rechaza.
+        // Así el stock no se devuelve dos veces ni se duplica el reverso
+        // de caja.
+        const claimed = await tx.sale.updateMany({
+            where: { id, status: 'ACTIVE' },
+            data: {
+                status: 'CANCELLED',
+                cancelReason: reason,
+                cancelledById,
+                cancelledAt: new Date(),
+            },
+        });
+
+        if (claimed.count === 0) {
+            throw new BadRequestException('Esta venta ya fue anulada');
+        }
+
         for (const detail of sale.details) {
             await tx.product.update({
                 where: { id: detail.productId },
@@ -261,15 +302,7 @@ export class SalesService {
 
         }
 
-        return tx.sale.update({
-            where: { id },
-            data: {
-                status: 'CANCELLED',
-                cancelReason: reason,
-                cancelledById,
-                cancelledAt: new Date(),
-            },
-        });
+        return tx.sale.findUnique({ where: { id } });
 
     });
 

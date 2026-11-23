@@ -94,6 +94,17 @@ async register(dto: RegisterMembershipDto) {
         throw new BadRequestException('Datos del cliente requeridos');
       }
 
+      // La CI es única: si ya existe, se avisa en vez de fallar con un 500.
+      const existingByCi = await tx.client.findUnique({
+        where: { ci: dto.client.ci },
+      });
+
+      if (existingByCi) {
+        throw new BadRequestException(
+          `Ya existe un cliente con la CI ${dto.client.ci} (${existingByCi.fullName}). Use "Cliente existente" para inscribirlo.`,
+        );
+      }
+
       client = await tx.client.create({
         data: {
           fullName: dto.client.fullName,
@@ -217,10 +228,27 @@ async register(dto: RegisterMembershipDto) {
     throw new BadRequestException('Debe registrar al menos un pago');
     }
 
-    const paidAmount = dto.payments.reduce(
+    if (dto.payments.some(p => !Number.isFinite(Number(p.amount)) || Number(p.amount) < 0)) {
+      throw new BadRequestException('Los montos de pago no pueden ser negativos');
+    }
+
+    // Las líneas en cero (filas vacías del formulario) no generan movimientos.
+    const paymentLines = dto.payments.filter(p => Number(p.amount) > 0);
+
+    if (!paymentLines.length) {
+      throw new BadRequestException('Debe registrar al menos un pago mayor a cero');
+    }
+
+    const paidAmount = paymentLines.reduce(
       (sum, p) => sum + Number(p.amount),
       0,
     );
+
+    if (paidAmount > finalPrice + 0.01) {
+      throw new BadRequestException(
+        `El pago (Bs ${paidAmount}) excede el precio de la inscripción (Bs ${finalPrice})`,
+      );
+    }
 
     const balanceDue = this.calculateBalance(finalPrice, paidAmount);
     //--------------------------------------------------
@@ -234,13 +262,19 @@ async register(dto: RegisterMembershipDto) {
     // 6. Fechas
     //--------------------------------------------------
 
+    // La inscripción es válida desde hoy y cuenta el día de inicio:
+    // una sesión (1 día) vence hoy y un mensual (30 días) vence 29 días
+    // después. Se fija el fin del día para que el cliente pueda ingresar
+    // durante toda la jornada del último día.
     const startDate = new Date();
 
     const endDate = new Date();
 
     endDate.setDate(
-      endDate.getDate() + durationDays,
+      endDate.getDate() + Math.max(durationDays - 1, 0),
     );
+
+    endDate.setHours(23, 59, 59, 999);
 
     //--------------------------------------------------
     // 7. Crear inscripción
@@ -285,7 +319,7 @@ async register(dto: RegisterMembershipDto) {
     // 8. Registrar primer pago
     //--------------------------------------------------
 
-    for (const paymentLine of dto.payments) {
+    for (const paymentLine of paymentLines) {
 
       const payment = await tx.payment.create({
         data: {
@@ -390,6 +424,23 @@ async cancel(id: number, cancelledById: number, cancelledByRole: string, reason:
             }
         }
 
+        // Se "reclama" la anulación de forma atómica: si otra petición
+        // simultánea ya la anuló, esta no encuentra filas y se rechaza,
+        // evitando reversos de caja duplicados.
+        const claimed = await tx.clientService.updateMany({
+            where: { id, status: { not: 'CANCELLED' } },
+            data: {
+                status: 'CANCELLED',
+                cancelReason: reason,
+                cancelledById,
+                cancelledAt: new Date(),
+            },
+        });
+
+        if (claimed.count === 0) {
+            throw new BadRequestException('Esta inscripción ya fue anulada');
+        }
+
         for (const payment of enrollment.payments) {
 
             await this.cashService.registerExpense({
@@ -403,14 +454,8 @@ async cancel(id: number, cancelledById: number, cancelledByRole: string, reason:
 
         }
 
-        return tx.clientService.update({
+        return tx.clientService.findUnique({
             where: { id },
-            data: {
-                status: 'CANCELLED',
-                cancelReason: reason,
-                cancelledById,
-                cancelledAt: new Date(),
-            },
             include: {
                 client: true,
                 service: true,

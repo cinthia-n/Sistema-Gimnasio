@@ -10,12 +10,14 @@ import {
 } from '@mui/material';
 
 import CloseIcon from '@mui/icons-material/Close';
+import { useRef, useState } from 'react';
 
 interface Props {
   open: boolean;
   title: string;
   onClose: () => void;
-  onSave: () => void;
+  // Si devuelve una promesa, el botón queda bloqueado hasta que termine.
+  onSave: () => void | Promise<unknown>;
   loading?: boolean;
   hideSaveButton?: boolean;
   children: React.ReactNode;
@@ -25,10 +27,37 @@ export default function FormDialog({
   open,
   title,
   onClose,
-  onSave,  
+  onSave,
+  loading = false,
   hideSaveButton = false,
   children,
 }: Props) {
+
+  const [busy, setBusy] = useState(false);
+
+  // El ref bloquea un segundo clic inmediato aunque React todavía no haya
+  // repintado el botón (pasa en equipos lentos); evita registros duplicados.
+  const savingRef = useRef(false);
+
+  const handleSave = async () => {
+
+    if (savingRef.current) {
+      return;
+    }
+
+    savingRef.current = true;
+    setBusy(true);
+
+    try {
+      await onSave();
+    } finally {
+      savingRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const isSaving = busy || loading;
+
   return (
     <Dialog
       open={open}
@@ -85,9 +114,10 @@ export default function FormDialog({
           <Button
             variant="contained"
             type="button"
-            onClick={onSave}
+            onClick={handleSave}
+            disabled={isSaving}
           >
-            Guardar
+            {isSaving ? 'Guardando...' : 'Guardar'}
           </Button>
 
         )}

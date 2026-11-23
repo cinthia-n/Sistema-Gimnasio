@@ -34,6 +34,10 @@ async registerPayment(dto: RegisterPaymentDto) {
         throw new NotFoundException('Inscripción no encontrada');
     }
 
+    if (enrollment.status === 'CANCELLED') {
+        throw new BadRequestException('No se pueden registrar pagos en una inscripción anulada');
+    }
+
     if (Number(enrollment.balanceDue) <= 0) {
         throw new BadRequestException('Esta inscripción ya fue pagada completamente');
     }
@@ -42,7 +46,14 @@ async registerPayment(dto: RegisterPaymentDto) {
         throw new BadRequestException('Debe registrar al menos un pago');
     }
 
-    const totalAmount = dto.payments.reduce(
+    if (dto.payments.some(p => !Number.isFinite(Number(p.amount)) || Number(p.amount) < 0)) {
+        throw new BadRequestException('Los montos de pago no pueden ser negativos');
+    }
+
+    // Las líneas en cero (filas vacías del formulario) no generan movimientos.
+    const paymentLines = dto.payments.filter(p => Number(p.amount) > 0);
+
+    const totalAmount = paymentLines.reduce(
         (sum, p) => sum + Number(p.amount),
         0,
     );
@@ -57,7 +68,7 @@ async registerPayment(dto: RegisterPaymentDto) {
         );
     }
 
-    for (const paymentLine of dto.payments) {
+    for (const paymentLine of paymentLines) {
 
         const payment = await tx.payment.create({
             data: {
@@ -107,6 +118,8 @@ async findPendingMemberships(
 
       clientId,
 
+      status: { not: 'CANCELLED' },
+
       balanceDue: {
 
         gt: 0,
@@ -146,6 +159,8 @@ async findAllPendingMemberships() {
   return this.prisma.clientService.findMany({
 
     where: {
+
+      status: { not: 'CANCELLED' },
 
       balanceDue: {
 

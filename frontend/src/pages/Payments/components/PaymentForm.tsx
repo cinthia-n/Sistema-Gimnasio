@@ -1,3 +1,4 @@
+import { useNotification } from "../../../context/NotificationContext";
 import { useState, useEffect } from "react";
 
 import {
@@ -18,7 +19,6 @@ import { useAuth } from "../../auth/AuthContext";
 import PaymentLinesInput from "../../../components/common/PaymentLinesInput";
 import type { PaymentLine } from "../../../components/common/PaymentLinesInput";
 
-import { toast } from "react-toastify";
 import { getErrorMessage } from "../../../utils/getErrorMessage";
 
 interface Props {
@@ -30,6 +30,7 @@ export default function PaymentForm({
     initialMembership,
     onSuccess,
 }: Props) {
+  const { showSuccess, showError, showWarning } = useNotification();
 
     const { user } = useAuth();
 
@@ -90,12 +91,12 @@ export default function PaymentForm({
         );
 
         if (totalPaid <= 0) {
-            toast.warning("Ingrese un monto válido");
+            showWarning("Ingrese un monto válido");
             return;
         }
 
         if (totalPaid > Number(membership.balanceDue)) {
-            toast.warning(
+            showWarning(
                 `El pago excede el saldo pendiente de Bs ${Number(membership.balanceDue).toFixed(2)}`,
             );
             return;
@@ -117,14 +118,14 @@ export default function PaymentForm({
             setSelectedMembershipId("");
             setClientId("");
 
-            toast.success("Pago registrado correctamente");
+            showSuccess("Pago registrado correctamente");
 
             onSuccess?.();
 
         } catch (error) {
 
             console.error(error);
-            toast.error(getErrorMessage(error, "Error al registrar pago"));
+            showError(getErrorMessage(error, "Error al registrar pago"));
 
         }
 

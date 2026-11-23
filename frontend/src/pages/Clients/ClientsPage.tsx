@@ -1,3 +1,4 @@
+import { useNotification } from '../../context/NotificationContext';
 import { useState } from 'react';
 
 import { useForm, FormProvider } from 'react-hook-form';
@@ -12,7 +13,6 @@ import {
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 
-import { toast } from 'react-toastify';
 
 import TableToolbar from '../../components/table/TableToolbar';
 import DataTable from '../../components/table/DataTable';
@@ -29,6 +29,7 @@ import { useUpdateClient } from '../../hooks/useUpdateClient';
 import { useDeleteClient } from '../../hooks/useDeleteClient';
 
 export default function ClientsPage() {
+  const { showSuccess, showError } = useNotification();
 
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -122,7 +123,7 @@ export default function ClientsPage() {
 
     );
 
-    toast.success(
+    showSuccess(
 
       'Cliente desactivado correctamente'
 
@@ -132,7 +133,7 @@ export default function ClientsPage() {
 
   catch {
 
-    toast.error(
+    showError(
 
       'No se pudo desactivar el Cliente'
 
@@ -174,7 +175,7 @@ export default function ClientsPage() {
 
         });
 
-        toast.success(
+        showSuccess(
           'Cliente actualizado'
         );
 
@@ -186,7 +187,7 @@ export default function ClientsPage() {
           payload
         );
 
-        toast.success(
+        showSuccess(
           'Cliente registrado'
         );
 
@@ -200,7 +201,7 @@ export default function ClientsPage() {
 
     catch {
 
-      toast.error(
+      showError(
         'Ocurrió un error'
       );
 

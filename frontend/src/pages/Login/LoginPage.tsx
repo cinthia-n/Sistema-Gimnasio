@@ -1,3 +1,4 @@
+import { useNotification } from '../../context/NotificationContext';
 import {
   Avatar,
   Box,
@@ -21,10 +22,10 @@ import {
 
 import { login as loginService } from '../auth/auth.service';
 import { useAuth } from '../auth/AuthContext';
-import { toast } from 'react-toastify';
 import { useNavigate } from 'react-router-dom';
 
 export default function LoginPage() {
+  const { showSuccess, showError } = useNotification();
 
   const {
     register,
@@ -49,7 +50,7 @@ export default function LoginPage() {
       response.user,
     );
 
-    toast.success(
+    showSuccess(
       `Bienvenido ${response.user.fullName}`,
     );
 
@@ -57,7 +58,7 @@ export default function LoginPage() {
 
   } catch {
 
-    toast.error(
+    showError(
       'Usuario o contraseña incorrectos',
     );
 

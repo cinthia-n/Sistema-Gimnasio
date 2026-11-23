@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Stack, TextField, Typography } from "@mui/material";
 import FormDialog from "../common/FormDialog";
-import { toast } from "react-toastify";
+import { useNotification } from "../../context/NotificationContext";
+
 interface Props {
     open: boolean;
     title: string;
     description: string;
     onClose: () => void;
-    onConfirm: (reason: string) => void;
+    // Si devuelve una promesa, el botón queda bloqueado hasta que termine.
+    onConfirm: (reason: string) => void | Promise<unknown>;
 }
 
 export default function CancelActionDialog({
@@ -18,17 +20,27 @@ export default function CancelActionDialog({
     onConfirm,
 }: Props) {
 
+    const { showError } = useNotification();
+
     const [reason, setReason] = useState("");
 
-    const handleSave = () => {
+    // El motivo se limpia al cerrar el diálogo, no al confirmar: así un
+    // segundo clic no se confunde con un motivo vacío y, si la anulación
+    // falla, el texto escrito no se pierde.
+    useEffect(() => {
+        if (!open) {
+            setReason("");
+        }
+    }, [open]);
+
+    const handleSave = async () => {
 
         if (!reason.trim()) {
-            toast.warning("Debe indicar el motivo de la anulación");
+            showError("Debe indicar el motivo de la anulación");
             return;
-         }
+        }
 
-        onConfirm(reason);
-        setReason("");
+        await onConfirm(reason);
     };
 
     return (
@@ -36,10 +48,7 @@ export default function CancelActionDialog({
         <FormDialog
             open={open}
             title={title}
-            onClose={() => {
-                setReason("");
-                onClose();
-            }}
+            onClose={onClose}
             onSave={handleSave}
         >
 

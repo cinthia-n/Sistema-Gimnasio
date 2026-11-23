@@ -1,8 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 
 import { PrismaService } from '../../prisma/prisma.service';
 
 import { CheckinDto } from './dto/checkin.dto';
+
+const normalizeName = (name?: string | null) =>
+  (name ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
 
 @Injectable()
 export class AttendanceService {
@@ -25,7 +32,7 @@ export class AttendanceService {
       });
 
     if (!membership) {
-      throw new Error(
+      throw new BadRequestException(
         'Código no encontrado',
       );
     }
@@ -33,18 +40,18 @@ export class AttendanceService {
     const now = new Date();
 
 if (membership.endDate < now) {
-  throw new Error(
+  throw new BadRequestException(
     'Membresía vencida',
   );
 }
 
 if (membership.status !== 'ACTIVE') {
-  throw new Error(
+  throw new BadRequestException(
     'Membresía inactiva',
   );
 }
 
-if (membership.service?.name === 'Dia por medio') {
+if (normalizeName(membership.service?.name) === 'dia por medio') {
   const now = new Date();
 
   const startOfWeek = new Date(now);
@@ -81,7 +88,7 @@ if (membership.service?.name === 'Dia por medio') {
     });
 
   if (attendances >= 3) {
-    throw new Error(
+    throw new BadRequestException(
       'Límite semanal alcanzado para el plan Día por medio',
     );
   }
@@ -110,7 +117,7 @@ const attendanceToday =
   });
 
 if (attendanceToday) {
-  throw new Error(
+  throw new BadRequestException(
     'El cliente ya registró asistencia hoy',
   );
 }
@@ -142,7 +149,7 @@ if (attendanceToday) {
     });
 
   if (!membership) {
-    throw new Error(
+    throw new BadRequestException(
       'Código no encontrado',
     );
   }

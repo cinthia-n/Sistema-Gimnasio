@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { registerSale } from "../services/sale.service";
+import { invalidateAfterTransaction } from "../utils/invalidateAfterTransaction";
 
 export function useRegisterSale() {
 
@@ -10,13 +11,7 @@ export function useRegisterSale() {
 
         mutationFn: registerSale,
 
-        onSuccess: () => {
-
-            queryClient.invalidateQueries({
-                queryKey: ["sales"],
-            });
-
-        },
+        onSuccess: () => invalidateAfterTransaction(queryClient),
 
     });
 

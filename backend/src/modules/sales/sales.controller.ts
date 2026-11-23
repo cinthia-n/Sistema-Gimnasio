@@ -20,6 +20,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { ParseIntPipe } from '@nestjs/common';
 @Controller('sales')
+@UseGuards(JwtAuthGuard)
 export class SalesController {
   constructor(
     private readonly salesService: SalesService,
@@ -28,8 +29,10 @@ export class SalesController {
   @Post()
   create(
     @Body() dto: CreateSaleDto,
+    @Req() req: any,
   ) {
-    return this.salesService.create(dto);
+    // El vendedor siempre es el usuario autenticado, no el que venga en el cuerpo.
+    return this.salesService.create({ ...dto, userId: req.user.sub });
   }
 
   @Get()

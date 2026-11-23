@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { cancelSale } from "../services/sale.service";
+import { invalidateAfterTransaction } from "../utils/invalidateAfterTransaction";
 
 export function useCancelSale() {
 
@@ -9,12 +10,7 @@ export function useCancelSale() {
         mutationFn: ({ id, reason }: { id: number; reason: string }) =>
             cancelSale(id, reason),
 
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["sales"] });
-            queryClient.invalidateQueries({ queryKey: ["available-products"] });
-            queryClient.invalidateQueries({ queryKey: ["cash-summary"] });
-            queryClient.invalidateQueries({ queryKey: ["current-cash"] });
-        },
+        onSuccess: () => invalidateAfterTransaction(queryClient),
     });
 
 }

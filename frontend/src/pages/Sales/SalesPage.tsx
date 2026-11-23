@@ -14,7 +14,6 @@ import { useSales } from "../../hooks/useSales";
 import { useSale } from "../../hooks/useSale";
 import { useRegisterSale } from "../../hooks/useRegisterSale";
 
-import { toast } from "react-toastify";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 import { useCancelSale } from "../../hooks/useCancelSale";
 import CancelActionDialog from "../../components/common/CancelActionDialog";
@@ -48,7 +47,7 @@ export default function SalesPage() {
 
             await cancelSale.mutateAsync({ id: saleToCancel, reason });
 
-            toast.success("Venta anulada correctamente");
+            showSuccess("Venta anulada correctamente");
 
             setCancelDialogOpen(false);
             setSaleToCancel(null);
@@ -56,7 +55,7 @@ export default function SalesPage() {
         } catch (error) {
 
             console.error(error);
-            toast.error(getErrorMessage(error, "No se pudo anular la venta"));
+            showError(getErrorMessage(error, "No se pudo anular la venta"));
 
         }
 
@@ -85,7 +84,12 @@ export default function SalesPage() {
         saleDate: new Date(sale.saleDate).toLocaleString(),
         code: `VTA-${sale.id.toString().padStart(5, '0')}${sale.status === 'CANCELLED' ? ' (Anulada)' : ''}`,
         total: `Bs ${sale.total}`,
-        paymentMethod: sale.paymentMethod === 'CASH' ? 'Efectivo' : 'QR',
+        paymentMethod: (() => {
+            const methods = Array.from(new Set((sale.payments ?? []).map((p: any) => p.paymentMethod)));
+            if (methods.length === 0) return sale.paymentMethod === 'QR' ? 'QR' : 'Efectivo';
+            if (methods.length > 1) return 'Mixto';
+            return methods[0] === 'QR' ? 'QR' : 'Efectivo';
+        })(),
     }));
 
     const handleView = (row: any) => {

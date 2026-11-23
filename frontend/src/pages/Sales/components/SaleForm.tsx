@@ -1,3 +1,4 @@
+import { useNotification } from "../../../context/NotificationContext";
 import {
     List,
     ListItem,
@@ -21,7 +22,6 @@ import IconButton from "@mui/material/IconButton";
 import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
 
-import { toast } from "react-toastify";
 import PaymentLinesInput from "../../../components/common/PaymentLinesInput";
 import type { PaymentLine } from "../../../components/common/PaymentLinesInput";
 import { useAuth } from "../../../pages/auth/AuthContext";
@@ -63,6 +63,7 @@ const SaleForm = forwardRef<SaleFormRef, {}>((_props, ref) => {
     } = useAvailableProducts();
 
     const { user } = useAuth();
+  const { showError, showWarning } = useNotification();
 
     const [items, setItems] = useState<any[]>([]);
 
@@ -151,14 +152,14 @@ const SaleForm = forwardRef<SaleFormRef, {}>((_props, ref) => {
         submit() {
 
             if (items.length === 0) {
-                toast.warning("Seleccione productos");
+                showWarning("Seleccione productos");
                 return null;
             }
 
             const totalPaid = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
 
             if (Math.abs(totalPaid - total) > 0.01) {
-                toast.error("El monto pagado no coincide con el total de la venta");
+                showError("El monto pagado no coincide con el total de la venta");
                 return null;
             }
 

@@ -307,6 +307,23 @@ export class PurchasesService {
             }
         }
 
+        // 0. Se "reclama" la anulación de forma atómica: si otra petición
+        //    simultánea ya la anuló, esta no encuentra filas y se rechaza,
+        //    evitando restar stock dos veces o duplicar el reverso de caja.
+        const claimed = await tx.purchase.updateMany({
+            where: { id, status: 'ACTIVE' },
+            data: {
+                status: 'CANCELLED',
+                cancelReason: reason,
+                cancelledById,
+                cancelledAt: new Date(),
+            },
+        });
+
+        if (claimed.count === 0) {
+            throw new BadRequestException('Esta compra ya fue anulada');
+        }
+
         // 1. Revertir stock (la compra lo había AUMENTADO, así que ahora se resta)
         for (const detail of purchase.details) {
             await tx.product.update({
@@ -329,16 +346,8 @@ export class PurchasesService {
 
         }
 
-        // 3. Marcar como anulada
-        return tx.purchase.update({
-            where: { id },
-            data: {
-                status: 'CANCELLED',
-                cancelReason: reason,
-                cancelledById,
-                cancelledAt: new Date(),
-            },
-        });
+        // 3. La compra ya quedó marcada como anulada en el paso 0
+        return tx.purchase.findUnique({ where: { id } });
 
     });
 

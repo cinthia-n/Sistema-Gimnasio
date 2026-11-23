@@ -13,7 +13,6 @@ import EnrollmentForm from './components/EnrollmentForm';
 import { useCancelEnrollment } from "../../hooks/useCancelEnrollment";
 import CancelActionDialog from "../../components/common/CancelActionDialog";
 import { useAuth } from "../auth/AuthContext";
-import { toast } from "react-toastify"; // o useNotification, según cuál uses en este archivo
 
 import type {
   EnrollmentFormRef,
@@ -250,7 +249,7 @@ export default function EnrollmentsPage() {
 
         await cancelEnrollment.mutateAsync({ id: enrollmentToCancel, reason });
 
-        toast.success("Inscripción anulada correctamente");
+        showSuccess("Inscripción anulada correctamente");
 
         setCancelDialogOpen(false);
         setEnrollmentToCancel(null);
@@ -258,7 +257,7 @@ export default function EnrollmentsPage() {
     } catch (error) {
 
         console.error(error);
-        toast.error(getErrorMessage(error, "No se pudo anular la inscripción"));
+        showError(getErrorMessage(error, "No se pudo anular la inscripción"));
 
     }
 
