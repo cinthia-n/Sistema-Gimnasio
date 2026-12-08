@@ -1,3 +1,4 @@
+import { recordStockMovement } from '../stock/stock-movements.helper';
 import {
   Injectable,
   NotFoundException,
@@ -179,6 +180,14 @@ export class PurchasesService {
 
         });
 
+        await recordStockMovement(tx, {
+          productId: item.productId,
+          type: 'PURCHASE',
+          quantity: item.quantity,
+          referenceId: purchase.id,
+          createdById,
+        });
+
       }
 
 
@@ -329,6 +338,14 @@ export class PurchasesService {
             await tx.product.update({
                 where: { id: detail.productId },
                 data: { stock: { decrement: detail.quantity } },
+            });
+
+            await recordStockMovement(tx, {
+                productId: detail.productId,
+                type: 'PURCHASE_CANCEL',
+                quantity: -detail.quantity,
+                referenceId: purchase.id,
+                createdById: cancelledById,
             });
         }
 

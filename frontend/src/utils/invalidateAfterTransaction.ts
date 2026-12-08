@@ -17,6 +17,8 @@ const KEYS_AFFECTED_BY_TRANSACTIONS = [
     "cash-history",
     "cash-history-detail",
     "dashboard",
+    "stock-daily-report",
+    "stock-movements",
 ];
 
 export function invalidateAfterTransaction(queryClient: QueryClient) {

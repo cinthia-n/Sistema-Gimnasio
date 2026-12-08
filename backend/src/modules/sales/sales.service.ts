@@ -11,6 +11,7 @@ import { CreateSaleDto } from './dto/create-sale.dto';
 import { CashService } from '../cash/cash.service';
 import { FinancialService } from '../financial/financial.service';
 import { isSameDay } from '../../common/date.util';
+import { recordStockMovement } from '../stock/stock-movements.helper';
 import {
   CashReferenceType,
 } from '@prisma/client';
@@ -174,6 +175,14 @@ export class SalesService {
         `Stock insuficiente para ${product?.name ?? `el producto ${item.productId}`}`,
       );
     }
+
+    await recordStockMovement(tx, {
+      productId: item.productId,
+      type: 'SALE',
+      quantity: -item.quantity,
+      referenceId: sale.id,
+      createdById: dto.userId,
+    });
   }
 
   for (const paymentLine of paymentLines) {
@@ -286,6 +295,14 @@ export class SalesService {
             await tx.product.update({
                 where: { id: detail.productId },
                 data: { stock: { increment: detail.quantity } },
+            });
+
+            await recordStockMovement(tx, {
+                productId: detail.productId,
+                type: 'SALE_CANCEL',
+                quantity: detail.quantity,
+                referenceId: sale.id,
+                createdById: cancelledById,
             });
         }
 

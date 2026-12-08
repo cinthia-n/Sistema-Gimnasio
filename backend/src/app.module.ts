@@ -13,6 +13,7 @@ import { MembershipsModule } from './modules/memberships/memberships.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { PromotionsModule } from './modules/promotions/promotions.module';
 import { ProductsModule } from './modules/products/products.module';
+import { StockModule } from './modules/stock/stock.module';
 import { SalesModule } from './modules/sales/sales.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
@@ -39,6 +40,7 @@ import { ServicePricesModule } from './modules/service-price/service-prices.modu
     PaymentsModule,
     PromotionsModule,
     ProductsModule,
+    StockModule,
     SalesModule,
     AttendanceModule,
     DashboardModule,

@@ -29,6 +29,7 @@ model User {
   cancelledSales Sale[] @relation("SaleCancelledBy")
   cancelledEnrollments ClientService[] @relation("EnrollmentCancelledBy")
   cancelledPurchases Purchase[] @relation("PurchaseCancelledBy")
+  stockMovements StockMovement[]
 }
 
 model Service {
@@ -123,6 +124,8 @@ model Product {
   saleDetails SaleDetail[]
 
   purchaseDetails PurchaseDetail[]
+
+  stockMovements StockMovement[]
 }
 
 model Supplier {
@@ -390,4 +393,35 @@ enum SaleStatus {
 enum PurchaseStatus {
   ACTIVE
   CANCELLED
+}
+
+
+enum StockMovementType {
+  INITIAL
+  SALE
+  SALE_CANCEL
+  PURCHASE
+  PURCHASE_CANCEL
+}
+
+model StockMovement {
+  id          Int               @id @default(autoincrement())
+  productId   Int
+  type        StockMovementType
+  quantity    Int
+  stockAfter  Int
+  referenceId Int?
+  createdById Int?
+  createdAt   DateTime          @default(now())
+
+  product   Product @relation(fields: [productId], references: [id])
+  createdBy User?   @relation(fields: [createdById], references: [id])
+
+  @@index([productId, createdAt])
+  @@index([createdAt])
+}
+
+model EnrollmentCounter {
+  period String @id
+  last   Int    @default(0)
 }

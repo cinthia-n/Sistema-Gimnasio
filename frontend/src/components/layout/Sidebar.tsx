@@ -85,6 +85,7 @@ const menu = [
 ];
 
 const adminMenu = [
+  { text: 'Control de stock', path: '/stock', icon: <InventoryIcon /> },
   { text: 'Reportes', path: '/reports', icon: <AssessmentIcon /> },
   { text: 'Configuración', path: '/settings', icon: <SettingsIcon /> },
 ];

@@ -18,6 +18,7 @@ import EnrollmentsPage from '../pages/Enrollments/EnrollmentsPage';
 
 import PaymentsPage from '../pages/Payments/PaymentsPage';
 import ProductsPage from '../pages/Products/ProductsPage';
+import StockPage from '../pages/Stock/StockPage';
 import SalesPage from '../pages/Sales/SalesPage';
 import CashPage from '../pages/Cash/CashPage';
 import SuppliersPage from '../pages/Suppliers/SuppliersPage';
@@ -104,6 +105,15 @@ function AppRoutes() {
             element={
               <AdminRoute>
                 <ReportsPage />
+              </AdminRoute>
+            }
+          />
+
+          <Route
+            path="/stock"
+            element={
+              <AdminRoute>
+                <StockPage />
               </AdminRoute>
             }
           />

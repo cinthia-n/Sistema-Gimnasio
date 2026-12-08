@@ -33,22 +33,51 @@ export class MembershipsService {
 
   }
 
-  private async generateCode(tx: PrismaService | any) {
+  /**
+   * Código correlativo por mes: GYM-AAAAMM-NNN (ej. GYM-202612-001).
+   * Las inscripciones por sesión (1 día de duración) usan SES-AAAAMM-NNN.
+   * El número reinicia en 001 cada mes y sigue hasta el último día.
+   * Usa un contador atómico dentro de la misma transacción de la
+   * inscripción: dos registros simultáneos nunca reciben el mismo número,
+   * y si la inscripción falla, el número no se consume.
+   */
+  private async generateCode(tx: PrismaService | any, isSession = false) {
 
     const now = new Date();
 
-    const year = now.getFullYear();
-
-    const month = String(
+    const yearMonth = `${now.getFullYear()}${String(
         now.getMonth() + 1,
-    ).padStart(2, '0');
+    ).padStart(2, '0')}`;
 
-    const count =
-        await tx.clientService.count();
+    // Las inscripciones por sesión (vigentes un solo día) llevan su propio
+    // correlativo mensual (SES-AAAAMM-NNN) y no consumen el de GYM.
+    const prefix = isSession ? 'SES' : 'GYM';
+    const period = isSession ? `S${yearMonth}` : yearMonth;
 
-    return `GYM-${year}${month}-${String(
-        count + 1,
-    ).padStart(4, '0')}`;
+    for (let attempt = 0; attempt < 5; attempt++) {
+
+      const counter = await tx.enrollmentCounter.upsert({
+        where: { period },
+        create: { period, last: 1 },
+        update: { last: { increment: 1 } },
+      });
+
+      const code = `${prefix}-${yearMonth}-${String(counter.last).padStart(3, '0')}`;
+
+      // Seguridad extra: no reutilizar un código ya existente
+      const exists = await tx.clientService.findUnique({
+        where: { membershipCode: code },
+        select: { id: true },
+      });
+
+      if (!exists) {
+        return code;
+      }
+    }
+
+    throw new BadRequestException(
+      'No se pudo generar el código de la inscripción, intente de nuevo',
+    );
 
   }
 
@@ -256,7 +285,7 @@ async register(dto: RegisterMembershipDto) {
     //--------------------------------------------------
 
     const membershipCode =
-      await this.generateCode(tx);
+      await this.generateCode(tx, durationDays === 1);
 
     //--------------------------------------------------
     // 6. Fechas
