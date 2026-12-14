@@ -4,7 +4,7 @@ import { RegisterMembershipDto } from './dto/register-membership.dto';
 import { FinancialService } from '../financial/financial.service';
 import { Service } from '@prisma/client';
 import { CashService } from '../cash/cash.service';
-import { isSameDay } from '../../common/date.util';
+import { isSameDay, calculateEnrollmentEndDate } from '../../common/date.util';
 import { ForbiddenException } from '@nestjs/common';
 @Injectable()
 export class MembershipsService {
@@ -292,18 +292,11 @@ async register(dto: RegisterMembershipDto) {
     //--------------------------------------------------
 
     // La inscripción es válida desde hoy y cuenta el día de inicio:
-    // una sesión (1 día) vence hoy y un mensual (30 días) vence 29 días
-    // después. Se fija el fin del día para que el cliente pueda ingresar
-    // durante toda la jornada del último día.
+    // una sesión (1 día) vence hoy y un mensual vence el día anterior al
+    // mismo día del mes siguiente (7/12 -> 6/01). Ver calculateEnrollmentEndDate.
     const startDate = new Date();
 
-    const endDate = new Date();
-
-    endDate.setDate(
-      endDate.getDate() + Math.max(durationDays - 1, 0),
-    );
-
-    endDate.setHours(23, 59, 59, 999);
+    const endDate = calculateEnrollmentEndDate(startDate, durationDays);
 
     //--------------------------------------------------
     // 7. Crear inscripción
